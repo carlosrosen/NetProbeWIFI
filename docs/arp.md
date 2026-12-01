@@ -66,9 +66,9 @@ O `arp.py` está dividido nas seguintes seções:
    `_ips_utilizaveis_da_rede` e `_validar_parametros_da_varredura`.
 5. **Construção e envio dos pacotes ARP** — `_montar_requisicoes_arp` e
    `_enviar_requisicoes_arp`.
-6. **Análise das respostas** — `_agrupar_respostas_por_ip`,
-   `_converter_para_resultado_ordenado`, `_normalizar_macs` e
-   `_normalizar_ip_ativo`.
+6. **Análise das respostas** — `_resposta_enderecada_ao_scanner`,
+   `_agrupar_respostas_por_ip`, `_converter_para_resultado_ordenado`,
+   `_normalizar_macs` e `_normalizar_ip_ativo`.
 
 Essa divisão mantém a API pública no topo e os detalhes de implementação
 abaixo, facilitando a leitura e a manutenção.
@@ -574,10 +574,14 @@ Resultado: 192.168.0.50 -> [aa:bb:cc:dd:ee:01, aa:bb:cc:dd:ee:02]
 **Como funciona:**
 
 1. Cria `respostas_por_ip: dict[str, set[str]]` usando `defaultdict(set)`.
-2. Para cada par `(requisicao, resposta)`:
+2. Para cada par `(requisicao, resposta)`, `_resposta_enderecada_ao_scanner`
+   valida:
    - ignora pacotes sem ARP;
    - ignora `op != 2` (só respostas);
-   - ignora `psrc == "0.0.0.0"` (probes/gratuitous sem IP de origem).
+   - ignora `psrc == "0.0.0.0"` (probes/gratuitous sem IP de origem);
+   - ignora respostas cujo `pdst` não é o IP de origem da requisição;
+   - ignora respostas cujo `hwdst` não é o MAC de origem da requisição e cujo
+     `Ether.dst` não é esse mesmo MAC.
 3. Adiciona `camada_arp.hwsrc.lower()` ao conjunto de `camada_arp.psrc`.
 
 **Por que usar `set`:** evita duplicar o mesmo MAC caso a mesma resposta seja
@@ -585,6 +589,12 @@ capturada mais de uma vez.
 
 **Por que usar `psrc`:** na resposta ARP, `psrc` é o IP do dispositivo que
 respondeu. `pdst` é o nosso IP, não o alvo.
+
+**Por que validar `pdst`/`hwdst`:** o `srp` do Scapy casa respostas com uma
+comparação frouxa de `psrc`/`pdst` e captura também o tráfego de saída da
+própria máquina. Sem essa validação, uma resposta ARP enviada ao roteador pode
+ser contada como resposta ao scanner — por exemplo, marcando o próprio IP local
+com `arp_ativo: true`.
 
 ---
 

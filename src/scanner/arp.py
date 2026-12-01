@@ -227,21 +227,41 @@ def _enviar_requisicoes_arp(
 
 # Análise das respostas
 
+def _resposta_enderecada_ao_scanner(requisicao: Packet, resposta: Packet) -> bool:
+    """Confirma que a resposta ARP foi destinada ao scanner"""
+
+    if ARP not in requisicao or ARP not in resposta:
+        return False
+
+    pedido = requisicao[ARP]
+    camada_arp = resposta[ARP]
+
+    if camada_arp.op != CODIGO_RESPOSTA_ARP or camada_arp.psrc == "0.0.0.0":
+        return False
+    
+    if camada_arp.pdst != pedido.psrc:
+        return False
+
+    if Ether in requisicao:
+        mac_origem = requisicao[Ether].src.lower()
+        if (camada_arp.hwdst or "").lower() != mac_origem:
+            return False
+        if Ether in resposta and (resposta[Ether].dst or "").lower() != mac_origem:
+            return False
+
+    return True
+
+
 def _agrupar_respostas_por_ip(pacotes_respondidos: Iterable[tuple[Packet, Packet]]) -> dict[EnderecoIp, set[EnderecoMac]]:
-    """Agrupa as respostas ARP pelo IP de origem."""
+    """Agrupa as respostas ARP endereçadas ao scanner pelo IP de origem."""
 
     respostas_por_ip: dict[EnderecoIp, set[EnderecoMac]] = defaultdict(set)
 
-    for _requisicao, resposta in pacotes_respondidos:
-        if ARP not in resposta:
+    for requisicao, resposta in pacotes_respondidos:
+        if not _resposta_enderecada_ao_scanner(requisicao, resposta):
             continue
 
         camada_arp = resposta[ARP]
-        if camada_arp.op != CODIGO_RESPOSTA_ARP:
-            continue
-        if camada_arp.psrc == "0.0.0.0":
-            continue
-
         respostas_por_ip[camada_arp.psrc].add(camada_arp.hwsrc.lower())
 
     return dict(respostas_por_ip)

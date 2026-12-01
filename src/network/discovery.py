@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network
 from typing import Iterable
 
+from scapy.all import get_if_hwaddr
+
 from src.models.device import (Device, atualizar_inventario, carregar_inventario, salvar_inventario)
 from src.network.interfaces import DadosRede, obter_dados_rede
 from src.scanner.arp import varrer_rede_arp
@@ -169,6 +171,15 @@ def descobrir_dispositivos(
         marcar_offline=not (falha_icmp or falha_arp),
     )
 
+    # obtem o endereço MAC da propria interface, pois a varredura arp n retorna uma resposta para o proprio ip da maquina
+    dados_locais = inventario.get(dados_rede.ip_local)
+    if dados_locais is not None and dados_locais.get("status") == "online":
+        mac_local = _mac_da_interface(dados_rede.interface)
+        if mac_local:
+            macs_locais = dados_locais.setdefault("macs", [])
+            if mac_local not in macs_locais:
+                macs_locais.append(mac_local)
+
     if salvar:
         try:
             salvar_inventario(inventario if faixa is None else {**anterior, **inventario})
@@ -182,6 +193,14 @@ def descobrir_dispositivos(
         portas_verificadas=verificadas,
         avisos=tuple(avisos),
     )
+
+
+def _mac_da_interface(interface: str) -> str | None:
+    try:
+        mac = get_if_hwaddr(interface)
+    except Exception:
+        return None
+    return None if mac == "00:00:00:00:00:00" else mac
 
 
 def _rede_local(dados: DadosRede, rede: str | None) -> IPv4Network:

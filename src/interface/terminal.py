@@ -213,15 +213,29 @@ def _ultima_visualizacao(valor: str | None) -> str:
         return valor
 
 
-def _tabela(dispositivos: list[Device], largura: int) -> Table:
+def _texto_portas(portas: list[int] | None) -> Text:
+    """Formata as portas abertas como [80, 443]; None indica falha na verificação."""
+    if portas is None:
+        return Text("Falha", style="yellow")
+    return Text(f"[{', '.join(map(str, portas))}]")
+
+
+def _tabela(
+    dispositivos: list[Device],
+    largura: int,
+    portas_verificadas: dict[str, list[int] | None] | None = None,
+) -> Table:
+    estreita = largura < 86
     tabela = Table(box=box.ASCII, padding=(0, 0))
     tabela.add_column("IP", no_wrap=True)
-    tabela.add_column("Status", min_width=7)
+    tabela.add_column("Status", min_width=6 if estreita else 7)
     tabela.add_column("MAC(s)", no_wrap=True)
     tabela.add_column("Via", min_width=9, no_wrap=True)
-    bloqueio = "bloqueado" if largura >= 83 else "bloq."
+    bloqueio = "bloqueado" if largura >= 92 else "bloq."
     tabela.add_column(f"ICMP\n{bloqueio}", justify="center", min_width=len(bloqueio))
-    tabela.add_column("Conflito", min_width=8)
+    tabela.add_column("Confl." if estreita else "Conflito", min_width=6 if estreita else 8)
+    if portas_verificadas is not None:
+        tabela.add_column("TCP" if estreita else "Portas\nTCP", overflow="fold", min_width=3 if estreita else 6)
     tabela.add_column("Última\nvez visto", overflow="fold", min_width=10)
 
     for item in dispositivos:
@@ -229,15 +243,21 @@ def _tabela(dispositivos: list[Device], largura: int) -> Table:
         protocolos = [
             nome for nome, respondeu in (("ARP", item.arp_ativo), ("ICMP", item.icmp_ativo)) if respondeu
         ]
-        tabela.add_row(
+        linha = [
             item.ip,
             Text(estado, style="green" if item.status == "online" else "dim"),
             Text("\n".join(item.macs) or "-"),
             ", ".join(protocolos) or "-",
             Text("Sim", style="yellow") if item.icmp_bloqueado else "Não",
             Text("Sim", style="yellow") if item.arp_ativo and item.conflito else "Não",
-            Text(_ultima_visualizacao(item.ultima_vez_visto)),
-        )
+        ]
+        if portas_verificadas is not None:
+            if item.ip in portas_verificadas:
+                linha.append(_texto_portas(portas_verificadas[item.ip]))
+            else:
+                linha.append(Text("-", style="dim"))
+        linha.append(Text(_ultima_visualizacao(item.ultima_vez_visto)))
+        tabela.add_row(*linha)
     return tabela
 
 
@@ -310,16 +330,10 @@ def _varrer(console: Console, opcoes: Opcoes) -> None:
     dispositivos = resultado.dispositivos
     if dispositivos:
         console.print()
-        console.print(_tabela(dispositivos, console.width))
+        console.print(_tabela(dispositivos, console.width, resultado.portas_verificadas))
     else:
         console.print("Dispositivos: nenhum encontrado")
     console.print("Inventário: dados/inventario.json")
-
-    if resultado.portas_verificadas:
-        console.print(f"\n[bold]Portas TCP abertas[/bold] ({_texto_intervalo(opcoes.portas)})")
-        for ip, portas in resultado.portas_verificadas.items():
-            texto = "Falha" if portas is None else ", ".join(map(str, portas)) or "Nenhuma"
-            console.print(Text.assemble((f"{ip:<15}", "green"), "  ", texto))
 
 
 def main() -> None:

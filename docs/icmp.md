@@ -303,6 +303,8 @@ com aviso.
 1. **Hosts que bloqueiam ICMP não aparecem.** Use o ARP para encontrá-los.
 2. **O IP local pode aparecer no resultado**, porque ele responde ao próprio
    ping. A interface atual o exibe como um dispositivo comum; isso é esperado.
+   O MAC dele é lido da interface e gravado no inventário, porque o ARP não
+   enxerga a própria máquina.
 3. **A rota padrão pode apontar para VPN.** Quando `interface` não é informada,
    o IP descoberto pode ser o da VPN. Passe `interface="Ethernet"`/`"Wi-Fi"`
    para alinhar com o ARP.
