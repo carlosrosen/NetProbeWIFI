@@ -56,7 +56,7 @@ class Device:
         return self.macs[0] if self.macs else None
 
     @property
-    def icmp_bloqueado(self) -> bool:
+    def icmp_nao_respondido(self) -> bool:
         """Indica resposta ao ARP sem resposta ao ping."""
         return self.arp_ativo and not self.icmp_ativo
 

@@ -27,12 +27,12 @@ O fluxo do `varrer_rede_icmp` é:
 
 ### Por que ICMP não basta
 
-Alguns dispositivos bloqueiam ou ignoram ping. O ICMP não os encontra, mas o
+Alguns dispositivos não respondem a ping. O ICMP não os encontra, mas o
 ARP pode encontrar. Por isso o projeto combina:
 
 - **ICMP:** descoberta rápida de hosts que respondem a ping;
-- **ARP:** descoberta de hosts que bloqueiam ICMP;
-- **`filtrar_bloqueados_icmp`:** cruza os dois resultados.
+- **ARP:** descoberta de hosts que não respondem ao ICMP;
+- **`filtrar_nao_respondidos_icmp`:** cruza os dois resultados.
 
 ### Formato do retorno
 
@@ -237,11 +237,11 @@ hosts = varrer_rede_icmp(
 
 ## 3. Integração com o ARP
 
-O `filtrar_bloqueados_icmp` do ARP aceita diretamente o `Set[Host]`:
+O `filtrar_nao_respondidos_icmp` do ARP aceita diretamente o `Set[Host]`:
 
 ```python
 from src.scanner.arp import (
-    filtrar_bloqueados_icmp,
+    filtrar_nao_respondidos_icmp,
     varrer_rede_arp,
 )
 from src.scanner.icmp import varrer_rede_icmp
@@ -264,9 +264,9 @@ resultados_arp = varrer_rede_arp(
     intervalo=0.01,
 )
 
-bloqueados = filtrar_bloqueados_icmp(resultados_arp, hosts_icmp)
+nao_respondidos = filtrar_nao_respondidos_icmp(resultados_arp, hosts_icmp)
 
-for ip, macs in bloqueados.items():
+for ip, macs in nao_respondidos.items():
     print(ip, macs)
 ```
 
@@ -300,7 +300,7 @@ com aviso.
 
 ## 5. Limitações
 
-1. **Hosts que bloqueiam ICMP não aparecem.** Use o ARP para encontrá-los.
+1. **Hosts que não respondem ao ICMP não aparecem.** Use o ARP para encontrá-los.
 2. **O IP local pode aparecer no resultado**, porque ele responde ao próprio
    ping. A interface atual o exibe como um dispositivo comum; isso é esperado.
    O MAC dele é lido da interface e gravado no inventário, porque o ARP não
@@ -310,7 +310,7 @@ com aviso.
    para alinhar com o ARP.
 4. **Redes muito grandes são bloqueadas** por `MAXIMO_HOSTS_PADRAO = 65536`.
 5. **Não detecta portas.** A varredura de portas é feita pelo `ports.py`.
-6. **Não diferencia “offline” de “ICMP bloqueado”.** Isso é feito pelo
+6. **Não diferencia “offline” de “ICMP não respondido”.** Isso é feito pelo
    cruzamento com o ARP.
 7. **Falha de ICMP não derruba a descoberta completa.** Em
    `descobrir_dispositivos`, o ARP continua e o resultado é retornado com um
@@ -327,7 +327,7 @@ A validação pode ser feita pelo menu principal:
 ```
 
 Use uma faixa pequena, como `192.168.0.0/30`, e confira os hosts encontrados,
-o status “ICMP bloqueado” e a coluna “Via”. Para testar diretamente:
+o status “ICMP não respondido” e a coluna “Via”. Para testar diretamente:
 
 ```python
 from src.scanner.icmp import varrer_rede_icmp
@@ -353,4 +353,4 @@ print([host.address for host in hosts])
 | Intervalo entre pacotes | `intervalo` |
 | Concorrência | `tarefas_concorrentes` |
 | Retorno de IPs ativos | `Set[Host]` com `host.address` |
-| Cruzamento com ARP | `filtrar_bloqueados_icmp(resultados_arp, hosts_icmp)` |
+| Cruzamento com ARP | `filtrar_nao_respondidos_icmp(resultados_arp, hosts_icmp)` |

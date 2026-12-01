@@ -24,7 +24,7 @@ __all__ = [
     "ResultadoArp",
     "encontrar_conflitos",
     "encontrar_macs_duplicados",
-    "filtrar_bloqueados_icmp",
+    "filtrar_nao_respondidos_icmp",
     "varrer_rede_arp",
 ]
 
@@ -67,7 +67,7 @@ def varrer_rede_arp(
 
     return _converter_para_resultado_ordenado(respostas_por_ip)
 
-def filtrar_bloqueados_icmp(resultados_arp: Mapping[EnderecoIp, Iterable[EnderecoMac]], ips_ativos: Iterable[object]) -> ResultadoArp:
+def filtrar_nao_respondidos_icmp(resultados_arp: Mapping[EnderecoIp, Iterable[EnderecoMac]], ips_ativos: Iterable[object]) -> ResultadoArp:
     """Retorna entradas ARP cujo IP não respondeu ao ICMP. Aceita strings, ``IPv4Address`` ou objetos com atributo ``address``, como os ``Host`` retornados pelo ``icmplib``."""
 
     ips_ativos_normalizados = {_normalizar_ip_ativo(item) for item in ips_ativos}

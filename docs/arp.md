@@ -14,7 +14,7 @@ simples em Python.
 O ARP (Address Resolution Protocol) descobre qual MAC está associado a um IP
 dentro da mesma rede local. Ele funciona na camada 2 e, por isso, não depende
 de ICMP. É justamente essa característica que permite encontrar dispositivos
-que bloqueiam ping.
+que não respondem a ping.
 
 O fluxo de uso do módulo é:
 
@@ -27,14 +27,14 @@ O fluxo de uso do módulo é:
 7. Destacar IPs com mais de um MAC (conflito).
 8. Retornar os dados para a camada de integração/UI.
 
-### Por que ARP contorna o bloqueio de ICMP
+### Por que o ARP contorna a falta de resposta ao ICMP
 
 Um dispositivo pode estar configurado para não responder a ping, mas
 normalmente continua respondendo a ARP para poder se comunicar na rede local.
 Assim:
 
 - ICMP respondeu → dispositivo online.
-- ICMP não respondeu + ARP respondeu → dispositivo online, mas bloqueia ICMP.
+- ICMP não respondeu + ARP respondeu → dispositivo online, mas sem resposta ao ICMP.
 - ICMP não respondeu + ARP não respondeu → provavelmente offline ou fora do
   alcance da camada 2.
 
@@ -56,7 +56,7 @@ O `arp.py` está dividido nas seguintes seções:
 1. **Tipos e constantes** — aliases como `EnderecoIp`, `EnderecoMac` e
    `ResultadoArp`, além dos valores padrão de tempo limite, tentativas e
    intervalo.
-2. **API pública** — `varrer_rede_arp`, `filtrar_bloqueados_icmp`,
+2. **API pública** — `varrer_rede_arp`, `filtrar_nao_respondidos_icmp`,
    `encontrar_conflitos` e `encontrar_macs_duplicados`.
 3. **Descoberta de interface e rede** — movida para
    [`src/network/interfaces.py`](../src/network/interfaces.py):
@@ -243,7 +243,7 @@ dispositivo sobrescreveria o primeiro e o conflito desapareceria.
 
 ---
 
-### 3.3 `filtrar_bloqueados_icmp(resultados_arp, ips_ativos) -> dict[str, list[str]]`
+### 3.3 `filtrar_nao_respondidos_icmp(resultados_arp, ips_ativos) -> dict[str, list[str]]`
 
 **Objetivo:** identificar dispositivos que estão ativos no ARP, mas não
 responderam ao ping.
@@ -270,12 +270,12 @@ responderam ao ping.
 **Exemplo com strings:**
 
 ```python
-from src.scanner.arp import filtrar_bloqueados_icmp, varrer_rede_arp
+from src.scanner.arp import filtrar_nao_respondidos_icmp, varrer_rede_arp
 
 resultados_arp = varrer_rede_arp()
 ips_ativos = {"192.168.0.1", "192.168.0.11"}
 
-bloqueados = filtrar_bloqueados_icmp(resultados_arp, ips_ativos)
+nao_respondidos = filtrar_nao_respondidos_icmp(resultados_arp, ips_ativos)
 ```
 
 **Exemplo com Hosts do ICMP:**
@@ -288,14 +288,14 @@ hosts_icmp = {
     Host("192.168.0.11", 1, [2.0]),
 }
 
-bloqueados = filtrar_bloqueados_icmp(resultados_arp, hosts_icmp)
+nao_respondidos = filtrar_nao_respondidos_icmp(resultados_arp, hosts_icmp)
 ```
 
 Isso permite passar diretamente o retorno de `varrer_rede_icmp`, que devolve
 `Set[Host]`.
 
 Se `resultados_arp` tem `192.168.0.10` e ele não está em `ips_ativos`, ele
-entra em `bloqueados`: está online, mas bloqueia ICMP.
+entra em `nao_respondidos`: está online, mas não responde ao ICMP.
 
 **Importante:** essa função não executa ping. Ela apenas cruza os dados. Quem
 executa o ping é o módulo ICMP da outra pessoa.
@@ -622,7 +622,7 @@ return sorted({endereco_mac.lower() for endereco_mac in enderecos_mac})
 ```
 
 Remove duplicatas, converte para minúsculo e ordena. É usada por
-`filtrar_bloqueados_icmp` e `encontrar_conflitos`.
+`filtrar_nao_respondidos_icmp` e `encontrar_conflitos`.
 
 ---
 
@@ -633,7 +633,7 @@ O contrato com o módulo ICMP é:
 ```python
 from src.scanner.arp import (
     encontrar_conflitos,
-    filtrar_bloqueados_icmp,
+    filtrar_nao_respondidos_icmp,
     varrer_rede_arp,
 )
 from src.scanner.icmp import varrer_rede_icmp
@@ -655,21 +655,21 @@ resultados_arp = varrer_rede_arp(
     intervalo=0.01,
 )
 
-bloqueados = filtrar_bloqueados_icmp(resultados_arp, hosts_icmp)
+nao_respondidos = filtrar_nao_respondidos_icmp(resultados_arp, hosts_icmp)
 conflitos = encontrar_conflitos(resultados_arp)
 
 for endereco_ip, enderecos_mac in resultados_arp.items():
     if endereco_ip in conflitos:
         status = "CONFLITO"
-    elif endereco_ip in bloqueados:
-        status = "online (ICMP bloqueado)"
+    elif endereco_ip in nao_respondidos:
+        status = "online (ICMP não respondido)"
     else:
         status = "online"
 
     print(endereco_ip, enderecos_mac, status)
 ```
 
-O `varrer_rede_icmp` retorna `Set[Host]`; o `filtrar_bloqueados_icmp` extrai
+O `varrer_rede_icmp` retorna `Set[Host]`; o `filtrar_nao_respondidos_icmp` extrai
 `host.address` automaticamente. Para uma descoberta completa, prefira
 `descobrir_dispositivos`, que executa ICMP e ARP em paralelo, isola falhas de
 cada scanner e devolve avisos sem descartar o resultado do outro.
@@ -732,4 +732,4 @@ print(resultado)
    acima do limite são rejeitados; isso evita travamentos no Scapy.
 9. **Não altere o `device.py` sozinho.** O retorno é um dicionário; a camada
    de integração/UI decide como transformar em `Device` e como mostrar o
-   status “ICMP bloqueado” ou “conflito”.
+   status “ICMP não respondido” ou “conflito”.

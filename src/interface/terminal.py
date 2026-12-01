@@ -231,8 +231,8 @@ def _tabela(
     tabela.add_column("Status", min_width=6 if estreita else 7)
     tabela.add_column("MAC(s)", no_wrap=True)
     tabela.add_column("Via", min_width=9, no_wrap=True)
-    bloqueio = "bloqueado" if largura >= 92 else "bloq."
-    tabela.add_column(f"ICMP\n{bloqueio}", justify="center", min_width=len(bloqueio))
+    nao_respondido = "não resp." if largura >= 92 else "n/resp."
+    tabela.add_column(f"ICMP\n{nao_respondido}", justify="center", min_width=len(nao_respondido))
     tabela.add_column("Confl." if estreita else "Conflito", min_width=6 if estreita else 8)
     if portas_verificadas is not None:
         tabela.add_column("TCP" if estreita else "Portas\nTCP", overflow="fold", min_width=3 if estreita else 6)
@@ -248,7 +248,7 @@ def _tabela(
             Text(estado, style="green" if item.status == "online" else "dim"),
             Text("\n".join(item.macs) or "-"),
             ", ".join(protocolos) or "-",
-            Text("Sim", style="yellow") if item.icmp_bloqueado else "Não",
+            Text("Sim", style="yellow") if item.icmp_nao_respondido else "Não",
             Text("Sim", style="yellow") if item.arp_ativo and item.conflito else "Não",
         ]
         if portas_verificadas is not None:
@@ -299,11 +299,11 @@ def _tabela_varredura(opcoes: Opcoes, resultado: ResultadoDescoberta) -> Table:
         tabela.add_row("TCP", "Verificação TCP: desativada")
 
     conflitos = sum(item.arp_ativo and item.conflito for item in resultado.dispositivos)
-    bloqueados = sum(item.icmp_bloqueado for item in resultado.dispositivos)
+    nao_respondidos = sum(item.icmp_nao_respondido for item in resultado.dispositivos)
     tabela.add_row(
         "Resumo", f"Online: {len(resultado.online)}  |  Offline: {len(resultado.offline)}  |  "
         f"Desconhecidos: {len(resultado.desconhecidos)}\n"
-        f"ICMP bloqueado: {bloqueados}  |  Conflitos de IP: {conflitos}",
+        f"ICMP não respondido: {nao_respondidos}  |  Conflitos de IP: {conflitos}",
     )
     return tabela
 
